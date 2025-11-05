@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <title>Meine OKR-Tracker</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 20px;
+      line-height: 1.5;
+    }
+    h1, h2, h3 {
+      margin-top: 1.2em;
+    }
+    .week-selector {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .week-selector label {
+      font-size: 0.9rem;
+    }
+    input[type="text"], input[type="number"], textarea {
+      padding: 6px 8px;
+      border-radius: 4px;
+      border: 1px solid #ccc;
+      font-family: inherit;
+    }
+    input[type="text"] {
+      min-width: 130px;
+    }
+    button {
+      padding: 6px 12px;
+      border-radius: 4px;
+      border: none;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    button.save {
+      background: #2563eb;
+      color: white;
+    }
+    button.load {
+      background: #e5e7eb;
+    }
+    button.secondary {
+      background: #e5e7eb;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+    th, td {
+      padding: 6px 8px;
+      border-bottom: 1px solid #eee;
+      vertical-align: top;
+      font-size: 0.9rem;
+    }
+    th {
+      text-align: left;
+      background: #f9fafb;
+    }
+    .objective {
+      font-weight: 600;
+      font-size: 0.95rem;
+      padding-top: 12px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+    }
+    .badge-o1 { background: #dbeafe; }
+    .badge-o2 { background: #dcfce7; }
+    .badge-o3 { background: #fef3c7; }
+    .percent-cell {
+      font-weight: 600;
+    }
+    .status-green { color: #16a34a; }
+    .status-yellow { color: #ca8a04; }
+    .status-red { color: #dc2626; }
+    .summary-box {
+      margin-top: 20px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #f3f4f6;
+      font-size: 0.95rem;
+    }
+    .legend {
+      margin-top: 10px;
+      font-size: 0.85rem;
+    }
+    .legend span {
+      margin-right: 10px;
+    }
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      margin-right: 4px;
+    }
+    .dot-green { background: #16a34a; }
+    .dot-yellow { background: #ca8a04; }
+    .dot-red { background: #dc2626; }
+    .section {
+      margin-top: 30px;
+    }
+    .small {
+      font-size: 0.85rem;
+      color: #6b7280;
+    }
+    .export-area {
+      margin-top: 10px;
+    }
+    textarea {
+      width: 100%;
+      min-height: 120px;
+      resize: vertical;
+      font-size: 0.8rem;
+    }
+    @media (max-width: 640px) {
+      th, td {
+        font-size: 0.8rem;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<h1>OKR Tracker – 3-Monats-Zyklus</h1>
+
+<div class="week-selector">
+  <label for="weekInput"><strong>Woche / KW:</strong></label>
+  <input id="weekInput" type="text" placeholder="z.B. KW32 oder 2025-08-04">
+
+  <label for="cycleInput"><strong>Zyklus:</strong></label>
+  <input id="cycleInput" type="text" placeholder="z.B. Zyklus 1 (optional)">
+
+  <button class="load" onclick="loadWeek()">Woche laden</button>
+  <button class="save" onclick="saveWeek()">Speichern</button>
+</div>
+
+<p>Trage für diese Woche ein, wie oft du jedes Key Result erfüllt hast. Die App berechnet automatisch deinen Fortschritt in % und färbt ihn ein.</p>
+
+<table>
+  <thead>
+  <tr>
+    <th>Objective</th>
+    <th>Key Result</th>
+    <th>Ist-Wert diese Woche</th>
+    <th>Ziel / Woche</th>
+    <th>Erfüllung</th>
+  </tr>
+  </thead>
+  <tbody id="krTableBody">
+  <!-- Wird von JavaScript gefüllt -->
+  </tbody>
+</table>
+
+<div class="summary-box">
+  <strong>Wochen-Durchschnitt:</strong>
+  <span id="weekAverage">– %</span>
+  <span id="weekStatusText"></span>
+</div>
+
+<div class="legend">
+  <span><span class="dot dot-green"></span>🟢 80–100 % (Ziel gut erreicht)</span>
+  <span><span class="dot dot-yellow"></span>🟡 50–79 % (teilweise erfüllt)</span>
+  <span><span class="dot dot-red"></span>🔴 &lt;50 % (kaum oder nicht erfüllt)</span>
+</div>
+
+<div class="section">
+  <h2>Wochenverlauf</h2>
+  <p class="small">Übersicht über alle gespeicherten Wochen. Du kannst z. B. „Zyklus 1“ für alle Wochen eines 3-Monats-Zyklus eintragen.</p>
+  <table>
+    <thead>
+    <tr>
+      <th>Woche</th>
+      <th>Zyklus</th>
+      <th>O1 Ø</th>
+      <th>O2 Ø</th>
+      <th>O3 Ø</th>
+      <th>Gesamt Ø</th>
+      <th>Status</th>
+    </tr>
+    </thead>
+    <tbody id="historyBody">
+    <!-- gefüllt per JS -->
+    </tbody>
+  </table>
+</div>
+
+<div class="section">
+  <h2>Zyklus-Auswertung</h2>
+  <p class="small">Basierend auf dem Zyklus-Feld. Alle Wochen mit gleichem Zyklus-Namen werden zusammengefasst.</p>
+  <table>
+    <thead>
+    <tr>
+      <th>Zyklus</th>
+      <th>Anzahl Wochen</th>
+      <th>Durchschnitt gesamt</th>
+      <th>Status</th>
+    </tr>
+    </thead>
+    <tbody id="cycleBody">
+    <!-- gefüllt per JS -->
+    </tbody>
+  </table>
+</div>
+
+<div class="section">
+  <h2>Daten sichern / übertragen</h2>
+  <p class="small">
+    Hier kannst du deine Daten als JSON sichern (z. B. in einer Notiz speichern) oder später wieder importieren.
+  </p>
+  <div class="export-area">
+    <button class="secondary" onclick="exportData()">Daten exportieren</button>
+    <button class="secondary" onclick="importData()">Daten importieren</button>
+  </div>
+  <textarea id="dataJson" placeholder="Hier erscheint das JSON beim Export oder füge dein JSON zum Import ein..."></textarea>
+</div>
+
+<script>
+  // Deine OKRs als Datenmodell
+  const keyResults = [
+    // Objective 1 – Wohlbefinden
+    {
+      id: "o1_kr1",
+      objectiveId: "o1",
+      objectiveLabel: "Objective 1: Ich verbessere mein körperliches und mentales Wohlbefinden",
+      krLabel: "Ich schlafe im Schnitt 7–8 Stunden pro Nacht an mindestens 5 Tagen pro Woche.",
+      target: 5,
+      unit: "Tage mit ≥7h Schlaf"
+    },
+    {
+      id: "o1_kr2",
+      objectiveId: "o1",
+      objectiveLabel: "Objective 1: Ich verbessere mein körperliches und mentales Wohlbefinden",
+      krLabel: "Ich bewege mich an 4 Tagen pro Woche mindestens 30 Minuten aktiv.",
+      target: 4,
+      unit: "Tage mit ≥30 Min Bewegung"
+    },
+    {
+      id: "o1_kr3",
+      objectiveId: "o1",
+      objectiveLabel: "Objective 1: Ich verbessere mein körperliches und mentales Wohlbefinden",
+      krLabel: "Ich nehme mir 3× pro Woche 10 Minuten für eine bewusste Pause.",
+      target: 3,
+      unit: "bewusste Pausen (≥10 Min)"
+    },
+
+    // Objective 2 – Struktur & Alltag
+    {
+      id: "o2_kr1",
+      objectiveId: "o2",
+      objectiveLabel: "Objective 2: Ich schaffe Struktur und Leichtigkeit in meinem Alltag",
+      krLabel: "Ich halte meine Wohnung zu 90 % ordentlich, indem ich täglich 30 Minuten aufräume oder putze.",
+      target: 7,
+      unit: "Tage mit 30 Min Haushalt"
+    },
+    {
+      id: "o2_kr2",
+      objectiveId: "o2",
+      objectiveLabel: "Objective 2: Ich schaffe Struktur und Leichtigkeit in meinem Alltag",
+      krLabel: "Ich erledige wöchentliche Haushaltsaufgaben mit Plan – mindestens 4 von 5 Aufgaben pro Woche.",
+      target: 5,
+      unit: "erledigte Haushaltsaufgaben (von 5)"
+    },
+    {
+      id: "o2_kr3",
+      objectiveId: "o2",
+      objectiveLabel: "Objective 2: Ich schaffe Struktur und Leichtigkeit in meinem Alltag",
+      krLabel: "Ich plane meine Woche sonntags in 15 Minuten vor.",
+      target: 1,
+      unit: "geplante Wochen (0/1)"
+    },
+
+    // Objective 3 – Beziehungen & Interessen
+    {
+      id: "o3_kr1",
+      objectiveId: "o3",
+      objectiveLabel: "Objective 3: Ich pflege meine Beziehungen und persönliche Interessen",
+      krLabel: "Ich habe 1 bewusstes Treffen oder Gespräch mit einer nahestehenden Person pro Woche.",
+      target: 1,
+      unit: "Treffen / Gespräche (0/1)"
+    },
+    {
+      id: "o3_kr2",
+      objectiveId: "o3",
+      objectiveLabel: "Objective 3: Ich pflege meine Beziehungen und persönliche Interessen",
+      krLabel: "Ich nehme mir wöchentlich 2 Stunden nur für mich – offline und ohne Verpflichtungen.",
+      target: 2,
+      unit: "Stunden Ich-Zeit"
+    },
+    {
+      id: "o3_kr3",
+      objectiveId: "o3",
+      objectiveLabel: "Objective 3: Ich pflege meine Beziehungen und persönliche Interessen",
+      krLabel: "Ich probiere 1 neue oder inspirierende Aktivität im Monat.",
+      target: 1,
+      unit: "Aktivität (0/1 – Woche markieren, in der du es gemacht hast)"
+    }
+  ];
+
+  // Daten-Speicher im Browser
+  let okrData = JSON.parse(localStorage.getItem("okrData") || "{}");
+
+  const krTableBody = document.getElementById("krTableBody");
+  const weekAverageEl = document.getElementById("weekAverage");
+  const weekStatusTextEl = document.getElementById("weekStatusText");
+  const historyBody = document.getElementById("historyBody");
+  const cycleBody = document.getElementById("cycleBody");
+
+  function createTable() {
+    krTableBody.innerHTML = "";
+    keyResults.forEach(kr => {
+      const tr = document.createElement("tr");
+
+      const tdObj = document.createElement("td");
+      const badge = document.createElement("span");
+      badge.classList.add("badge");
+      if (kr.objectiveId === "o1") badge.classList.add("badge-o1");
+      if (kr.objectiveId === "o2") badge.classList.add("badge-o2");
+      if (kr.objectiveId === "o3") badge.classList.add("badge-o3");
+      badge.textContent = kr.objectiveId.toUpperCase();
+      tdObj.appendChild(badge);
+      tr.appendChild(tdObj);
+
+      const tdLabel = document.createElement("td");
+      tdLabel.textContent = kr.krLabel;
+      tr.appendChild(tdLabel);
+
+      const tdInput = document.createElement("td");
+      const input = document.createElement("input");
+      input.type = "number";
+      input.min = 0;
+      input.step = "0.1";
+      input.id = "input_" + kr.id;
+      input.dataset.krId = kr.id;
+      input.placeholder = "0";
+      input.style.width = "80px";
+      input.addEventListener("input", updatePercentages);
+      const unitSpan = document.createElement("span");
+      unitSpan.textContent = " " + kr.unit;
+      unitSpan.style.fontSize = "0.8rem";
+      unitSpan.style.display = "block";
+      unitSpan.style.marginTop = "2px";
+      tdInput.appendChild(input);
+      tdInput.appendChild(unitSpan);
+      tr.appendChild(tdInput);
+
+      const tdTarget = document.createElement("td");
+      tdTarget.textContent = kr.target + " " + kr.unit;
+      tr.appendChild(tdTarget);
+
+      const tdPercent = document.createElement("td");
+      tdPercent.id = "percent_" + kr.id;
+      tdPercent.classList.add("percent-cell");
+      tdPercent.textContent = "–";
+      tr.appendChild(tdPercent);
+
+      krTableBody.appendChild(tr);
+    });
+  }
+
+  function getWeekKey() {
+    const weekInput = document.getElementById("weekInput").value.trim();
+    if (!weekInput) {
+      alert("Bitte gib eine Woche ein (z. B. KW32 oder ein Datum).");
+      throw new Error("No week");
+    }
+    return weekInput;
+  }
+
+  function loadWeek() {
+    try {
+      const weekKey = getWeekKey();
+      const weekData = okrData[weekKey] || {};
+      keyResults.forEach(kr => {
+        const input = document.getElementById("input_" + kr.id);
+        const val = weekData[kr.id];
+        input.value = (typeof val === "number") ? val : "";
+      });
+      document.getElementById("cycleInput").value = weekData._cycle || "";
+      updatePercentages();
+    } catch (e) {
+      // schon abgefangen
+    }
+  }
+
+  function saveWeek() {
+    try {
+      const weekKey = getWeekKey();
+      if (!okrData[weekKey]) okrData[weekKey] = {};
+      const weekObj = okrData[weekKey];
+
+      keyResults.forEach(kr => {
+        const input = document.getElementById("input_" + kr.id);
+        const raw = (input.value || "").toString().replace(",", ".");
+        const val = parseFloat(raw);
+        if (!isNaN(val)) {
+          weekObj[kr.id] = val;
+        } else {
+          delete weekObj[kr.id];
+        }
+      });
+
+      const cycleVal = document.getElementById("cycleInput").value.trim();
+      if (cycleVal) {
+        weekObj._cycle = cycleVal;
+      } else {
+        delete weekObj._cycle;
+      }
+
+      okrData[weekKey] = weekObj;
+      localStorage.setItem("okrData", JSON.stringify(okrData));
+      updatePercentages();
+      updateHistoryTable();
+      updateCycleTable();
+      alert("Daten für " + weekKey + " gespeichert ✅");
+    } catch (e) {
+      // Fehler schon abgefangen
+    }
+  }
+
+  function calcPercent(raw, target) {
+    if (typeof raw !== "number" || isNaN(raw)) return null;
+    let percent = (raw / target) * 100;
+    if (percent > 100) percent = 100;
+    if (percent < 0) percent = 0;
+    return Math.round(percent);
+  }
+
+  function statusFromPercent(p) {
+    if (p === null || p === undefined) return "";
+    if (p >= 80) return "🟢 stark!";
+    if (p >= 50) return "🟡 okay, da geht noch was";
+    return "🔴 Fokus-Woche";
+  }
+
+  function statusShort(p) {
+    if (p === null || p === undefined) return "";
+    if (p >= 80) return "🟢";
+    if (p >= 50) return "🟡";
+    return "🔴";
+  }
+
+  function updatePercentages() {
+    let sum = 0;
+    let count = 0;
+
+    keyResults.forEach(kr => {
+      const input = document.getElementById("input_" + kr.id);
+      const percentCell = document.getElementById("percent_" + kr.id);
+      const raw = input.value ? parseFloat(input.value.replace(",", ".")) : NaN;
+
+      const percent = calcPercent(raw, kr.target);
+
+      if (percent !== null) {
+        percentCell.textContent = percent + " %";
+        percentCell.classList.remove("status-green", "status-yellow", "status-red");
+        if (percent >= 80) {
+          percentCell.classList.add("status-green");
+        } else if (percent >= 50) {
+          percentCell.classList.add("status-yellow");
+        } else {
+          percentCell.classList.add("status-red");
+        }
+        sum += percent;
+        count += 1;
+      } else {
+        percentCell.textContent = "–";
+        percentCell.classList.remove("status-green", "status-yellow", "status-red");
+      }
+    });
+
+    if (count > 0) {
+      const avg = Math.round(sum / count);
+      weekAverageEl.textContent = avg + " %";
+      weekStatusTextEl.textContent = " " + statusFromPercent(avg);
+    } else {
+      weekAverageEl.textContent = "– %";
+      weekStatusTextEl.textContent = "";
+    }
+  }
+
+  function computeWeekStats(weekKey) {
+    const weekData = okrData[weekKey];
+    if (!weekData) return null;
+
+    const objSums = {o1: 0, o2: 0, o3: 0};
+    const objCounts = {o1: 0, o2: 0, o3: 0};
+    let totalSum = 0;
+    let totalCount = 0;
+
+    keyResults.forEach(kr => {
+      const raw = weekData[kr.id];
+      if (typeof raw === "number") {
+        const p = calcPercent(raw, kr.target);
+        if (p !== null) {
+          objSums[kr.objectiveId] += p;
+          objCounts[kr.objectiveId] += 1;
+          totalSum += p;
+          totalCount += 1;
+        }
+      }
+    });
+
+    const o1avg = objCounts.o1 ? Math.round(objSums.o1 / objCounts.o1) : null;
+    const o2avg = objCounts.o2 ? Math.round(objSums.o2 / objCounts.o2) : null;
+    const o3avg = objCounts.o3 ? Math.round(objSums.o3 / objCounts.o3) : null;
+    const overall = totalCount ? Math.round(totalSum / totalCount) : null;
+
+    return {
+      weekKey,
+      cycle: weekData._cycle || "",
+      o1avg,
+      o2avg,
+      o3avg,
+      overall
+    };
+  }
+
+  function updateHistoryTable() {
+    historyBody.innerHTML = "";
+    const weekKeys = Object.keys(okrData).filter(k => {
+      const wd = okrData[k];
+      // nur echte Wochen mit mindestens einem KR-Wert
+      return Object.keys(wd).some(key => key !== "_cycle");
+    });
+
+    if (weekKeys.length === 0) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 7;
+      td.textContent = "Noch keine Wochen gespeichert.";
+      td.classList.add("small");
+      tr.appendChild(td);
+      historyBody.appendChild(tr);
+      return;
+    }
+
+    weekKeys.sort(); // einfache Sortierung nach Key
+
+    weekKeys.forEach(weekKey => {
+      const stats = computeWeekStats(weekKey);
+      if (!stats) return;
+
+      const tr = document.createElement("tr");
+
+      const tdWeek = document.createElement("td");
+      tdWeek.textContent = stats.weekKey;
+      tr.appendChild(tdWeek);
+
+      const tdCycle = document.createElement("td");
+      tdCycle.textContent = stats.cycle || "–";
+      tr.appendChild(tdCycle);
+
+      const tdO1 = document.createElement("td");
+      tdO1.textContent = stats.o1avg !== null ? stats.o1avg + " %" : "–";
+      tr.appendChild(tdO1);
+
+      const tdO2 = document.createElement("td");
+      tdO2.textContent = stats.o2avg !== null ? stats.o2avg + " %" : "–";
+      tr.appendChild(tdO2);
+
+      const tdO3 = document.createElement("td");
+      tdO3.textContent = stats.o3avg !== null ? stats.o3avg + " %" : "–";
+      tr.appendChild(tdO3);
+
+      const tdOverall = document.createElement("td");
+      tdOverall.textContent = stats.overall !== null ? stats.overall + " %" : "–";
+      tr.appendChild(tdOverall);
+
+      const tdStatus = document.createElement("td");
+      tdStatus.textContent = stats.overall !== null ? statusShort(stats.overall) : "";
+      tr.appendChild(tdStatus);
+
+      historyBody.appendChild(tr);
+    });
+  }
+
+  function updateCycleTable() {
+    cycleBody.innerHTML = "";
+
+    const cycles = {};
+
+    Object.keys(okrData).forEach(weekKey => {
+      const weekData = okrData[weekKey];
+      if (!weekData) return;
+      const cycleName = weekData._cycle;
+      if (!cycleName) return;
+
+      const stats = computeWeekStats(weekKey);
+      if (!stats || stats.overall === null) return;
+
+      if (!cycles[cycleName]) {
+        cycles[cycleName] = {sum: 0, count: 0};
+      }
+      cycles[cycleName].sum += stats.overall;
+      cycles[cycleName].count += 1;
+    });
+
+    const cycleNames = Object.keys(cycles);
+    if (cycleNames.length === 0) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 4;
+      td.textContent = "Noch keine Zyklen hinterlegt (Zyklus-Feld oben nutzen).";
+      td.classList.add("small");
+      tr.appendChild(td);
+      cycleBody.appendChild(tr);
+      return;
+    }
+
+    cycleNames.sort();
+
+    cycleNames.forEach(name => {
+      const data = cycles[name];
+      const avg = Math.round(data.sum / data.count);
+
+      const tr = document.createElement("tr");
+
+      const tdName = document.createElement("td");
+      tdName.textContent = name;
+      tr.appendChild(tdName);
+
+      const tdCount = document.createElement("td");
+      tdCount.textContent = data.count.toString();
+      tr.appendChild(tdCount);
+
+      const tdAvg = document.createElement("td");
+      tdAvg.textContent = avg + " %";
+      tr.appendChild(tdAvg);
+
+      const tdStatus = document.createElement("td");
+      tdStatus.textContent = statusShort(avg) + " " + statusFromPercent(avg);
+      tr.appendChild(tdStatus);
+
+      cycleBody.appendChild(tr);
+    });
+  }
+
+  function exportData() {
+    const textarea = document.getElementById("dataJson");
+    textarea.value = JSON.stringify(okrData, null, 2);
+    alert("Daten exportiert – das JSON steht jetzt im Textfeld. Du kannst es kopieren und sichern.");
+  }
+
+  function importData() {
+    const textarea = document.getElementById("dataJson");
+    const text = textarea.value.trim();
+    if (!text) {
+      alert("Bitte füge zuerst ein JSON in das Textfeld ein.");
+      return;
+    }
+    try {
+      const obj = JSON.parse(text);
+      if (typeof obj !== "object" || Array.isArray(obj)) {
+        throw new Error("Unerwartetes Format (erwarte ein Objekt).");
+      }
+      okrData = obj;
+      localStorage.setItem("okrData", JSON.stringify(okrData));
+      updatePercentages();
+      updateHistoryTable();
+      updateCycleTable();
+      alert("Daten erfolgreich importiert ✅");
+    } catch (e) {
+      alert("Import fehlgeschlagen: " + e.message);
+    }
+  }
+
+  // Start: Tabelle bauen & Übersichten initial anzeigen
+  createTable();
+  updateHistoryTable();
+  updateCycleTable();
+</script>
+
+</body>
+</html>
